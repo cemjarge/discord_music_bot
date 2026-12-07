@@ -5,9 +5,12 @@ server:
 
 lavalink:
   plugins:
-    # YouTube support. Bump this version (or run ./update.sh) when YouTube playback breaks.
-    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
-      snapshot: false
+    # YouTube support. Run ./update.sh when YouTube playback breaks.
+    # Pinned to a development build: 1.18.2 can't play YouTube's newer SABR-only videos; this commit
+    # (7e11ffa8, "restore android vr playback and add oauth support for it") fixes it. Switch back to a
+    # release version (snapshot: false) once one newer than 1.18.2 is out.
+    - dependency: "dev.lavalink.youtube:youtube-plugin:7e11ffa8e378047f92cf6f61306be769d3bddb80"
+      snapshot: true
   server:
     password: "${LAVALINK_SERVER_PASSWORD}"
     sources:
@@ -55,6 +58,7 @@ plugins:
     clients:
       - TV
       - ANDROID_VR
+      - IOS
       - WEB
       - WEBEMBEDDED
       - MUSIC
@@ -62,7 +66,10 @@ plugins:
       enabled: true
       # Empty on first run -> the log prints a google.com/device code. Sign in with a THROWAWAY Google account,
       # then copy the refresh token from the log into YT_OAUTH_REFRESH_TOKEN in .env and restart.
-      refreshToken: "${YT_OAUTH_REFRESH_TOKEN:}"
+      tv:
+        refreshToken: "${YT_OAUTH_REFRESH_TOKEN:}"
+      vr:
+        refreshToken: "${YT_OAUTH_VR_REFRESH_TOKEN:}"
     # Signature deciphering is done by the yt-cipher container (keeps WEB/ANDROID clients working as a fallback).
     remoteCipher:
       url: "http://yt-cipher:8001"

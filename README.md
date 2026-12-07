@@ -69,12 +69,19 @@ docker compose logs -f
 YouTube blocks most anonymous streaming, so Lavalink signs in with a Google account through YouTube's official device login.
 **Use a throwaway Google account, never your main one.** In the worst case YouTube can suspend the account.
 
-1. `docker compose logs lavalink | grep "google.com/device" | tail -1` shows the current code. Only the newest code is valid,
-   and codes expire after a while. `docker compose up -d --force-recreate lavalink` gets you a new one.
-2. Open https://www.google.com/device, enter the code and sign in with the **throwaway** account.
-3. Within a few seconds the log prints a refresh token (the long value in parentheses):
-   `docker compose logs lavalink | grep -i "refresh token" | tail -1`
-4. Paste it into `.env` as `YT_OAUTH_REFRESH_TOKEN=...` and run `docker compose up -d` to restart.
+There are two logins, one for the **TV** client and one for the **VR** client. Use the same throwaway account for both.
+
+1. `docker compose logs lavalink | grep "google.com/device" | tail -2` shows the current codes, one labelled `(TV)` and one `(VR)`.
+   Only the newest codes are valid, and they expire after a while. `docker compose up -d --force-recreate lavalink` gets new ones.
+2. Open https://www.google.com/device, enter a code, sign in with the **throwaway** account and allow it. Repeat for the other code.
+3. The log then prints a refresh token for each (the long value in parentheses):
+   `docker compose logs lavalink | grep -i "refresh token"`
+4. Paste them into `.env` as `YT_OAUTH_REFRESH_TOKEN=...` (TV) and `YT_OAUTH_VR_REFRESH_TOKEN=...` (VR), then run
+   `docker compose up -d` to restart.
+
+> **Note (Dec 2026):** YouTube now serves many videos only through its new "SABR" streaming. The plugin's 1.18.2 release
+> can't play those, so `lavalink/application.yml` pins a development build that can. `./update.sh` moves to the next
+> official release automatically once one exists.
 
 ## Maintenance
 

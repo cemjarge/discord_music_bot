@@ -3,12 +3,34 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-current=$(grep -oP 'youtube-plugin:\K[0-9.]+' lavalink/application.yml)
-latest=$(curl -fsSL https://api.github.com/repos/lavalink-devs/youtube-source/releases/latest | grep -m1 '"tag_name"' | cut -d'"' -f4 || true)
+CONFIG=lavalink/application.yml
+# The release the pinned dev build is newer than. Once a release newer than this exists, we switch to it.
+DEV_BUILD_BASE_RELEASE=1.18.2
 
-if [[ -n "${latest}" && "${latest}" != "${current}" ]]; then
-  sed -i "s/youtube-plugin:${current}/youtube-plugin:${latest}/" lavalink/application.yml
-  echo "YouTube plugin: ${current} -> ${latest}"
+current=$(grep -oP 'youtube-plugin:\K[0-9A-Za-z.\-]+' "$CONFIG")
+release_json=$(curl -fsSL https://api.github.com/repos/lavalink-devs/youtube-source/releases/latest || true)
+latest_release=$(grep -m1 '"tag_name"' <<<"$release_json" | cut -d'"' -f4 || true)
+
+set_plugin() { # <version> <snapshot true|false>
+  sed -i -E "s/youtube-plugin:[0-9A-Za-z.\-]+/youtube-plugin:$1/; s/^(\s+snapshot:) (true|false)/\1 $2/" "$CONFIG"
+  echo "YouTube plugin: ${current} -> $1"
+}
+
+if [[ "$current" =~ ^[0-9a-f]{40}$ ]]; then
+  # Currently on a development build (snapshot).
+  if [[ -n "$latest_release" && "$latest_release" != "$DEV_BUILD_BASE_RELEASE" ]]; then
+    set_plugin "$latest_release" false
+  else
+    newest_dev=$(curl -fsSL https://maven.lavalink.dev/snapshots/dev/lavalink/youtube/youtube-plugin/maven-metadata.xml \
+      | grep -oP '<version>\K[0-9a-f]{40}(?=</version>)' | tail -1 || true)
+    if [[ -n "$newest_dev" && "$newest_dev" != "$current" ]]; then
+      set_plugin "$newest_dev" true
+    else
+      echo "YouTube plugin dev build is up to date (${current:0:8})"
+    fi
+  fi
+elif [[ -n "$latest_release" && "$latest_release" != "$current" ]]; then
+  set_plugin "$latest_release" false
 else
   echo "YouTube plugin is up to date (${current})"
 fi

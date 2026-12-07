@@ -10,6 +10,7 @@ services:
       _JAVA_OPTIONS: -Xmx1G
       LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:?set LAVALINK_PASSWORD in .env}
       YT_OAUTH_REFRESH_TOKEN: ${YT_OAUTH_REFRESH_TOKEN:-}
+      YT_OAUTH_VR_REFRESH_TOKEN: ${YT_OAUTH_VR_REFRESH_TOKEN:-}
       YT_CIPHER_TOKEN: ${YT_CIPHER_TOKEN:?set YT_CIPHER_TOKEN in .env}
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
