@@ -97,9 +97,9 @@ The containers have `restart: unless-stopped`, so they start again after a reboo
 
 ### Troubleshooting
 - **"No results" or songs skip immediately:** run `./update.sh`, then check that the YouTube login is done (step 4).
-- **Still failing after updating:** YouTube may be blocking signature decoding. The optional
-  [yt-cipher](https://github.com/kikkia/yt-cipher) server can help. There's a commented `remoteCipher` block in
-  `lavalink/application.yml`.
+- **Still failing after updating:** check `docker compose logs yt-cipher`. The
+  [yt-cipher](https://github.com/kikkia/yt-cipher) container decodes YouTube's signatures, and `./update.sh` also updates it.
+  If the throwaway account was flagged, make a new one: clear `YT_OAUTH_REFRESH_TOKEN` in `.env` and repeat step 4.
 - **Commands don't show up:** set `DEV_GUILD_ID` for instant registration, or wait for global commands to appear.
   If you switch from a dev guild to global, you may briefly see duplicate commands in that server.
 
