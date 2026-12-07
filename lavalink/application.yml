@@ -1,0 +1,79 @@
+# Lavalink 4 audio server config. Secrets come from environment variables set in docker-compose.yml.
+server:
+  port: 2333
+  address: 0.0.0.0
+
+lavalink:
+  plugins:
+    # YouTube support. Bump this version (or run ./update.sh) when YouTube playback breaks.
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
+      snapshot: false
+  server:
+    password: "${LAVALINK_SERVER_PASSWORD}"
+    sources:
+      youtube: false # the built-in YouTube source is deprecated; the plugin above replaces it
+      bandcamp: false
+      soundcloud: false
+      twitch: false
+      vimeo: false
+      nico: false
+      http: false
+      local: false
+    filters:
+      volume: true
+      equalizer: true
+      karaoke: true
+      timescale: true
+      tremolo: true
+      vibrato: true
+      distortion: true
+      rotation: true
+      channelMix: true
+      lowPass: true
+    # Audio quality: highest Opus encoder quality and resampling (only used when volume != 100 or a filter is on;
+    # otherwise YouTube's Opus stream is passed through to Discord untouched).
+    opusEncodingQuality: 10
+    resamplingQuality: HIGH
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    youtubePlaylistLoadLimit: 10 # pages of 100 -> up to 1000 tracks per playlist
+    playerUpdateInterval: 5
+    youtubeSearchEnabled: true
+    soundcloudSearchEnabled: false
+    gc-warnings: true
+
+plugins:
+  youtube:
+    enabled: true
+    allowSearch: true
+    allowDirectVideoIds: true
+    allowDirectPlaylistIds: true
+    # Tried in order. TV is used for playback with the OAuth account (most reliable);
+    # the others handle search/playlists/mixes and act as playback fallbacks. All of these deliver Opus audio.
+    clients:
+      - TV
+      - ANDROID_VR
+      - WEB
+      - WEBEMBEDDED
+      - MUSIC
+    oauth:
+      enabled: true
+      # Empty on first run -> the log prints a google.com/device code. Sign in with a THROWAWAY Google account,
+      # then copy the refresh token from the log into YT_OAUTH_REFRESH_TOKEN in .env and restart.
+      refreshToken: "${YT_OAUTH_REFRESH_TOKEN:}"
+    # Optional: if YouTube signature errors appear, run a yt-cipher server (https://github.com/kikkia/yt-cipher)
+    # remoteCipher:
+    #   url: "http://yt-cipher:8001"
+    #   password: "change-me"
+
+metrics:
+  prometheus:
+    enabled: false
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO
+    dev.lavalink.youtube.http.YoutubeOauth2Handler: INFO

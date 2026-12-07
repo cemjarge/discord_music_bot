@@ -1,0 +1,46 @@
+name: discord-music-bot
+
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4 # newest Lavalink 4.x on every `docker compose pull`
+    container_name: music-lavalink
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Berlin
+      _JAVA_OPTIONS: -Xmx1G
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:?set LAVALINK_PASSWORD in .env}
+      YT_OAUTH_REFRESH_TOKEN: ${YT_OAUTH_REFRESH_TOKEN:-}
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+    # Only reachable from the bot over the internal compose network; no ports are published.
+    expose:
+      - "2333"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs -o /dev/null -H \"Authorization: $$LAVALINK_SERVER_PASSWORD\" http://localhost:2333/version"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  bot:
+    build: ./bot
+    image: discord-music-bot:latest
+    container_name: music-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Europe/Berlin
+      LAVALINK_HOST: lavalink
+      LAVALINK_PORT: "2333"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      lavalink:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - Number(require('fs').readFileSync('/tmp/healthy', 'utf8')) < 60000 ? 0 : 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
