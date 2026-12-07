@@ -69,10 +69,11 @@ docker compose logs -f
 YouTube blocks most anonymous streaming, so Lavalink signs in with a Google account through YouTube's official device login.
 **Use a throwaway Google account, never your main one.** In the worst case YouTube can suspend the account.
 
-1. `docker compose logs lavalink | grep -A1 "google.com/device"` shows a code.
+1. `docker compose logs lavalink | grep "google.com/device" | tail -1` shows the current code. Only the newest code is valid,
+   and codes expire after a while. `docker compose up -d --force-recreate lavalink` gets you a new one.
 2. Open https://www.google.com/device, enter the code and sign in with the **throwaway** account.
-3. Within a few seconds the log prints a refresh token:
-   `docker compose logs lavalink | grep -i "refresh token"`
+3. Within a few seconds the log prints a refresh token (the long value in parentheses):
+   `docker compose logs lavalink | grep -i "refresh token" | tail -1`
 4. Paste it into `.env` as `YT_OAUTH_REFRESH_TOKEN=...` and run `docker compose up -d` to restart.
 
 ## Maintenance
