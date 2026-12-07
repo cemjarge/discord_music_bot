@@ -10,6 +10,7 @@ services:
       _JAVA_OPTIONS: -Xmx1G
       LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:?set LAVALINK_PASSWORD in .env}
       YT_OAUTH_REFRESH_TOKEN: ${YT_OAUTH_REFRESH_TOKEN:-}
+      YT_CIPHER_TOKEN: ${YT_CIPHER_TOKEN:?set YT_CIPHER_TOKEN in .env}
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
     # Only reachable from the bot over the internal compose network; no ports are published.
@@ -21,6 +22,20 @@ services:
       timeout: 5s
       retries: 10
       start_period: 60s
+    depends_on:
+      - yt-cipher
+
+  # Decodes YouTube's signature ciphers so more YouTube clients keep working (https://github.com/kikkia/yt-cipher).
+  yt-cipher:
+    image: ghcr.io/kikkia/yt-cipher:master
+    container_name: music-yt-cipher
+    restart: unless-stopped
+    environment:
+      API_TOKEN: ${YT_CIPHER_TOKEN:?set YT_CIPHER_TOKEN in .env}
+      OVERRIDE_PLAYER_VARIANT: IAS
+      OVERRIDE_SCRIPT_VARIANT: IAS
+    expose:
+      - "8001"
 
   bot:
     build: ./bot

@@ -63,10 +63,11 @@ plugins:
       # Empty on first run -> the log prints a google.com/device code. Sign in with a THROWAWAY Google account,
       # then copy the refresh token from the log into YT_OAUTH_REFRESH_TOKEN in .env and restart.
       refreshToken: "${YT_OAUTH_REFRESH_TOKEN:}"
-    # Optional: if YouTube signature errors appear, run a yt-cipher server (https://github.com/kikkia/yt-cipher)
-    # remoteCipher:
-    #   url: "http://yt-cipher:8001"
-    #   password: "change-me"
+    # Signature deciphering is done by the yt-cipher container (keeps WEB/ANDROID clients working as a fallback).
+    remoteCipher:
+      url: "http://yt-cipher:8001"
+      password: "${YT_CIPHER_TOKEN}"
+      userAgent: "discord-music-bot"
 
 metrics:
   prometheus:

@@ -13,7 +13,7 @@ else
   echo "YouTube plugin is up to date (${current})"
 fi
 
-docker compose pull lavalink
+docker compose pull lavalink yt-cipher
 docker compose build --pull bot
 # Recreate so Lavalink downloads the (new) plugin version.
 docker compose up -d --force-recreate
