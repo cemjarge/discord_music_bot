@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { getSettings } from "./settings.js";
 import { clearNowPlaying, sendNowPlaying, sendToPlayerChannel } from "./ui/nowPlaying.js";
 import { escapeMd, truncate } from "./utils/format.js";
+import { endRadioSession, getRadio, recoverRadio, topUpRadio } from "./radio/radio.js";
 
 /** What we store as `track.requester`. */
 export interface Requester {
@@ -53,13 +54,21 @@ async function autoplay(player: Player, lastTrack: Track): Promise<void> {
  * so skipping an autoplayed song you don't like moves on to the next one instead of ending playback.
  * (lavalink-client's own autoplay-on-stop is rate-limited by minAutoPlayMs and would end the queue on quick skips.)
  */
-export async function skipTrack(player: Player): Promise<void> {
+export async function skipTrack(player: Player): Promise<"skipped" | "live"> {
+  const radio = getRadio(player.guildId);
+  if (radio?.kind === "station") return "live";
+  if (radio?.kind === "genre") {
+    await topUpRadio(player);
+    if (player.queue.tracks.length > 0) await player.skip();
+    return "skipped";
+  }
   const current = player.queue.current;
   if (player.queue.tracks.length === 0 && current) {
     await autoplay(player, current as Track).catch((err) => console.warn("[autoplay] failed:", err));
   }
   if (player.queue.tracks.length > 0) await player.skip();
   else await player.stopPlaying(false, false);
+  return "skipped";
 }
 
 /** Per-guild timers that make the bot leave an empty voice channel. */
@@ -110,6 +119,9 @@ export function createLavalink(client: Client): LavalinkManager {
   lavalink
     .on("trackStart", (player, track) => {
       if (track) void sendNowPlaying(client, player, track);
+      const radio = getRadio(player.guildId);
+      if (radio?.kind === "station") radio.retries = 0;
+      else if (radio?.kind === "genre") void topUpRadio(player);
     })
     .on("trackError", (player, track, payload) => {
       const title = track ? escapeMd(truncate(track.info.title, 80)) : "that track";
@@ -120,7 +132,18 @@ export function createLavalink(client: Client): LavalinkManager {
       const title = track ? escapeMd(truncate(track.info.title, 80)) : "that track";
       void sendToPlayerChannel(client, player, `⚠️ **${title}** got stuck. Skipping.`);
     })
-    .on("queueEnd", (player) => {
+    .on("queueEnd", async (player) => {
+      const radio = getRadio(player.guildId);
+      if (radio) {
+        if (await recoverRadio(player).catch(() => false)) return;
+        endRadioSession(player.guildId);
+        void sendToPlayerChannel(client, player, "📻 The radio stopped because the stream could not continue.");
+        if (radio.held.length > 0) {
+          await player.queue.add(radio.held);
+          await player.play({ paused: false });
+          return;
+        }
+      }
       void clearNowPlaying(client, player);
       void sendToPlayerChannel(
         client,
@@ -130,6 +153,7 @@ export function createLavalink(client: Client): LavalinkManager {
     })
     .on("playerDestroy", (player) => {
       clearAloneTimer(player.guildId);
+      endRadioSession(player.guildId);
       void clearNowPlaying(client, player);
     });
 

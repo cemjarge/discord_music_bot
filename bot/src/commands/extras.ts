@@ -82,7 +82,7 @@ const filter: Command = {
 // /help is built from the other commands so it never goes out of date.
 let helpEmbed: EmbedBuilder | null = null;
 export function buildHelp(commands: Command[]): void {
-  const sections = (["Music", "Queue", "Extras"] as const).map((category) => ({
+  const sections = (["Music", "Queue", "Radio", "Extras"] as const).map((category) => ({
     name: category,
     value: commands
       .filter((c) => c.category === category)

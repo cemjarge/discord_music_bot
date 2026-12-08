@@ -4,6 +4,7 @@ import { queueView } from "../ui/queue.js";
 import { trackLine } from "../utils/format.js";
 import { controllablePlayer, replyError } from "./helpers.js";
 import type { Command } from "./types.js";
+import { getRadio } from "../radio/radio.js";
 
 const guildOnly = [InteractionContextType.Guild];
 
@@ -57,6 +58,7 @@ const loop: Command = {
     const player = await controllablePlayer(interaction, lavalink, false);
     if (!player) return;
     const mode = interaction.options.getString("mode", true) as "off" | "track" | "queue";
+    if (mode === "queue" && getRadio(player.guildId)) return replyError(interaction, "Queue loop isn't available while the radio is on.");
     await player.setRepeatMode(mode);
     const text = { off: "➡️ Loop is off.", track: "🔂 Looping the current song.", queue: "🔁 Looping the whole queue." };
     await interaction.reply(text[mode]);
@@ -69,9 +71,18 @@ const shuffle: Command = {
   async execute(interaction, lavalink) {
     const player = await controllablePlayer(interaction, lavalink, false);
     if (!player) return;
-    if (player.queue.tracks.length < 2) return replyError(interaction, "Need at least 2 songs in the queue to shuffle.");
-    await player.queue.shuffle();
-    await interaction.reply(`🔀 Shuffled ${player.queue.tracks.length} songs.`);
+    const held = getRadio(player.guildId)?.held;
+    const count = held ? held.length : player.queue.tracks.length;
+    if (count < 2) return replyError(interaction, "Need at least 2 songs in the queue to shuffle.");
+    if (held) {
+      for (let i = held.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [held[i], held[j]] = [held[j]!, held[i]!];
+      }
+    } else {
+      await player.queue.shuffle();
+    }
+    await interaction.reply(`🔀 Shuffled ${count} songs.`);
   },
 };
 
@@ -87,9 +98,11 @@ const remove: Command = {
     const player = await controllablePlayer(interaction, lavalink, false);
     if (!player) return;
     const position = interaction.options.getInteger("position", true);
-    const track = player.queue.tracks[position - 1];
+    const held = getRadio(player.guildId)?.held;
+    const track = (held ?? player.queue.tracks)[position - 1];
     if (!track) return replyError(interaction, `There's no song at position ${position}.`);
-    await player.queue.splice(position - 1, 1);
+    if (held) held.splice(position - 1, 1);
+    else await player.queue.splice(position - 1, 1);
     await interaction.reply({ content: `🗑️ Removed ${trackLine(track)}`, allowedMentions: { parse: [] } });
   },
 };
@@ -100,9 +113,11 @@ const clear: Command = {
   async execute(interaction, lavalink) {
     const player = await controllablePlayer(interaction, lavalink, false);
     if (!player) return;
-    const count = player.queue.tracks.length;
+    const held = getRadio(player.guildId)?.held;
+    const count = held ? held.length : player.queue.tracks.length;
     if (count === 0) return replyError(interaction, "The queue is already empty.");
-    await player.queue.splice(0, count);
+    if (held) held.length = 0;
+    else await player.queue.splice(0, count);
     await interaction.reply(`🧹 Cleared ${count} song(s) from the queue.`);
   },
 };

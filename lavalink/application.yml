@@ -20,7 +20,7 @@ lavalink:
       twitch: false
       vimeo: false
       nico: false
-      http: false
+      http: true # internet radio stations (/radio station); /play only accepts YouTube links
       local: false
     filters:
       volume: true

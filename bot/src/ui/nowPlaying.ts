@@ -10,6 +10,9 @@ import {
 } from "discord.js";
 import type { LavalinkManager, Player, Track } from "lavalink-client";
 import { skipTrack, type Requester } from "../lavalink.js";
+import { genreLabel } from "../radio/genres.js";
+import { endRadioSession, getRadio } from "../radio/radio.js";
+import { flag } from "../radio/stations.js";
 import { getSettings } from "../settings.js";
 import { formatDuration, progressBar, truncate } from "../utils/format.js";
 import { checkSameChannel } from "../utils/voice.js";
@@ -36,6 +39,7 @@ export async function sendToPlayerChannel(client: Client, player: Player, conten
 
 export function requesterLabel(track: Track): string {
   const requester = track.requester as Requester | undefined;
+  if (requester?.id === "radio") return "📻 Radio";
   if (!requester || requester.id === "autoplay") return "🤖 Autoplay";
   return `<@${requester.id}>`;
 }
@@ -49,21 +53,34 @@ export function nowPlayingEmbed(player: Player, track: Track): EmbedBuilder {
     ? "🔴 LIVE"
     : `${progressBar(player.position, info.duration)}\n\`${formatDuration(player.position)} / ${length}\``;
 
+  const radio = getRadio(player.guildId);
+  const radioName = !radio
+    ? null
+    : radio.kind === "genre"
+      ? `📻 ${genreLabel(radio.genre)} radio`
+      : `📻 ${flag(radio.station.countryCode)} ${radio.station.name}`;
+  const status = player.paused ? "⏸ Paused" : "🎶 Now playing";
+  const station = radio?.kind === "station" ? radio.station : null;
+
   const embed = new EmbedBuilder()
     .setColor(BRAND_COLOR)
-    .setAuthor({ name: player.paused ? "⏸ Paused" : "🎶 Now playing" })
-    .setTitle(truncate(info.title, 256))
-    .setDescription(`${truncate(info.author, 100)}\n\n${position}`)
+    .setAuthor({ name: truncate(radioName ? `${radioName} · ${status}` : status, 256) })
+    .setTitle(truncate(station ? station.name : info.title, 256))
+    .setDescription(`${truncate(station ? station.tags.split(",").slice(0, 4).join(", ") || "Live radio" : info.author, 100)}\n\n${position}`)
     .addFields(
       { name: "Requested by", value: requesterLabel(track), inline: true },
-      { name: "Up next", value: `${player.queue.tracks.length} track(s)`, inline: true },
+      radio
+        ? { name: "Waiting", value: `${radio.held.length} song(s) until /radio off`, inline: true }
+        : { name: "Up next", value: `${player.queue.tracks.length} track(s)`, inline: true },
       { name: "Loop", value: LOOP_LABEL[player.repeatMode], inline: true },
     )
     .setFooter({
       text: `Volume ${player.volume}% · Autoplay ${getSettings(player.guildId).autoplay ? "on" : "off"}`,
     });
-  if (info.uri) embed.setURL(info.uri);
-  if (info.artworkUrl) embed.setThumbnail(info.artworkUrl);
+  const url = station ? station.homepage : info.uri;
+  const art = station ? station.favicon : info.artworkUrl;
+  if (url) embed.setURL(url);
+  if (art) embed.setThumbnail(art);
   return embed;
 }
 
@@ -125,19 +142,25 @@ export async function handleNowPlayingButton(interaction: ButtonInteraction, lav
       else await player.pause();
       break;
     case "np:skip":
+      if (getRadio(player.guildId)?.kind === "station") {
+        await interaction.reply({ content: "This is a live radio station, so it can't be skipped.", flags: MessageFlags.Ephemeral });
+        return;
+      }
       await interaction.deferUpdate();
       await skipTrack(player);
       return;
     case "np:stop":
+      endRadioSession(player.guildId);
       await interaction.update({ components: [] });
       await player.stopPlaying(true, false);
       await interaction.followUp({ content: `⏹️ Stopped by <@${interaction.user.id}>.`, allowedMentions: { parse: [] } });
       return;
     case "np:loop":
-      await player.setRepeatMode(NEXT_LOOP[player.repeatMode]);
+      // In radio mode only "repeat this song" makes sense; looping the queue would replay radio songs.
+      await player.setRepeatMode(getRadio(player.guildId) ? (player.repeatMode === "off" ? "track" : "off") : NEXT_LOOP[player.repeatMode]);
       break;
     case "np:shuffle":
-      await player.queue.shuffle();
+      if (!getRadio(player.guildId)) await player.queue.shuffle();
       break;
   }
   await interaction.update({ embeds: [nowPlayingEmbed(player, track)], components: [controlsRow(player)] });

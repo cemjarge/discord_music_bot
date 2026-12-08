@@ -11,8 +11,19 @@ import { config } from "../config.js";
 import { BRAND_COLOR } from "../ui/nowPlaying.js";
 import { escapeMd, formatDuration, trackLine, truncate } from "../utils/format.js";
 import { checkSameChannel, userVoiceChannelId } from "../utils/voice.js";
+import { getRadio } from "../radio/radio.js";
 
 export const isUrl = (text: string) => /^https?:\/\//i.test(text.trim());
+
+/** /play only loads YouTube links (Lavalink's HTTP source is enabled for radio stations only). */
+export function isYouTubeUrl(text: string): boolean {
+  try {
+    const host = new URL(text.trim()).hostname.replace(/^(www|m|music)\./, "");
+    return host === "youtube.com" || host === "youtu.be";
+  } catch {
+    return false;
+  }
+}
 
 export async function replyError(interaction: ChatInputCommandInteraction, message: string): Promise<void> {
   const payload = { content: `❌ ${message}`, allowedMentions: { parse: [] } };
@@ -101,6 +112,24 @@ export async function enqueue(
   tracks: Track[],
   playlistName?: string,
 ): Promise<EmbedBuilder> {
+  const radio = getRadio(player.guildId);
+  if (radio) {
+    // Radio is on: keep the songs aside until /radio off.
+    radio.held.push(...tracks);
+    const first = tracks[0]!;
+    const embed = new EmbedBuilder()
+      .setColor(BRAND_COLOR)
+      .setAuthor({ name: "📻 Radio is on: saved for later" })
+      .setDescription(
+        playlistName !== undefined
+          ? `**${escapeMd(truncate(playlistName || "Playlist", 200))}** (${tracks.length} tracks)`
+          : trackLine(first),
+      )
+      .setFooter({ text: `${radio.held.length} song(s) waiting · they play after /radio off` });
+    if (first.info.artworkUrl) embed.setThumbnail(first.info.artworkUrl);
+    return embed;
+  }
+
   const startsNow = !player.playing && !player.queue.current;
   const positionBefore = player.queue.tracks.length;
   await player.queue.add(tracks);

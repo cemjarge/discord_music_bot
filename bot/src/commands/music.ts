@@ -14,11 +14,13 @@ import {
   enqueue,
   ensurePlayer,
   isUrl,
+  isYouTubeUrl,
   replyError,
   searchTracks,
 } from "./helpers.js";
 import type { Command } from "./types.js";
 import { skipTrack } from "../lavalink.js";
+import { endRadioSession, getRadio } from "../radio/radio.js";
 
 const guildOnly = [InteractionContextType.Guild];
 
@@ -52,6 +54,9 @@ const play: Command = {
   },
   async execute(interaction, lavalink) {
     const query = interaction.options.getString("query", true);
+    if (isUrl(query) && !isYouTubeUrl(query)) {
+      return replyError(interaction, "Only YouTube links work with /play. For live radio stations use **/radio station**.");
+    }
     await interaction.deferReply();
 
     const player = await ensurePlayer(lavalink, interaction.guild, interaction.user.id, interaction.channelId);
@@ -174,10 +179,11 @@ const skip: Command = {
     const to = interaction.options.getInteger("to");
     const skipped = player.queue.current!;
     if (to !== null) {
+      if (getRadio(player.guildId)) return replyError(interaction, "You can't jump ahead while the radio is on. Use /skip.");
       if (to > player.queue.tracks.length) return replyError(interaction, `The queue only has ${player.queue.tracks.length} track(s).`);
       await player.skip(to);
-    } else {
-      await skipTrack(player);
+    } else if ((await skipTrack(player)) === "live") {
+      return replyError(interaction, "This is a live radio station, so it can't be skipped. Use /radio station to switch.");
     }
     await interaction.reply({ content: `⏭️ Skipped ${trackLine(skipped)}`, allowedMentions: { parse: [] } });
   },
@@ -189,6 +195,7 @@ const stop: Command = {
   async execute(interaction, lavalink) {
     const player = await controllablePlayer(interaction, lavalink, false);
     if (!player) return;
+    endRadioSession(player.guildId);
     await player.stopPlaying(true, false);
     await interaction.reply("⏹️ Stopped and cleared the queue.");
   },

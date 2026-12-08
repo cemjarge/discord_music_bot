@@ -26,11 +26,24 @@ supported. Everything runs in Docker.
 | `/clear` | Clear upcoming songs |
 | `/autoplay <on/off>` | Keep playing related songs when the queue ends (**off by default**, saved per server) |
 | `/filter <effect>` | Bass boost, nightcore, vaporwave, 8D, or off |
+| `/radio genre <genre>` | Endless radio from 54 genres (Turkish, rap, rock, chill, electronic, decades, …) or anything you type |
+| `/radio station <name or style>` | A live internet radio station (Turkish stations first) |
+| `/radio off` | Turn the radio off; songs added with /play during the radio start playing |
 | `/leave` | Disconnect |
 | `/help` | List commands |
 
 Every "now playing" message has ⏯ ⏭ ⏹ 🔁 🔀 buttons. Only people in the bot's voice channel can control the music.
 The bot leaves on its own after 2 minutes alone in the channel, or 5 minutes after the queue ends.
+
+## Radio mode
+
+- **Genre radio** keeps a couple of songs queued from YouTube Music searches for the genre, plus YouTube's related-song
+  "Mix", with no repeats. Each batch starts from the genre search again, so the station stays on-genre. ⏭️ skips work as usual.
+  Genres live in `bot/src/radio/genres.ts`. Each one is just a list of search phrases, so editing or adding is easy.
+- **Live stations** come from the free [Radio Browser](https://www.radio-browser.info) directory. They are live streams,
+  so there's no skipping, and quality depends on the station.
+- While the radio is on, `/play` and `/search` put songs on a waiting list (see `/queue`), and `/radio off` starts it.
+  `/remove`, `/clear` and `/shuffle` work on that waiting list.
 
 ## Sound quality
 

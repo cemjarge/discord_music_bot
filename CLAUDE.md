@@ -52,7 +52,13 @@ Three compose services: `bot` → `lavalink` (port 2333, password `LAVALINK_PASS
   - `np:*` → now-playing buttons (`ui/nowPlaying.ts`)
   - `queue:<page>` → queue paging (`ui/queue.ts`)
   - `search:<interactionId>` → the `/search` select menu. Results are cached in memory in `pendingSearches` in `music.ts` for 5 minutes.
-- **Requester:** `track.requester` is normalized by `requesterTransformer` to `{id, username, avatarUrl}`. Autoplay tracks use id `"autoplay"`.
+- **Radio mode** (`bot/src/radio/`): `radio.ts` keeps a per-guild `RadioSession` (a module-level Map, cleared on `playerDestroy`).
+  - While a session exists, `player.queue` holds **only radio tracks**. User songs from `/play`/`/search` go to `session.held` via `enqueue()`, and `/remove`, `/clear`, `/shuffle` and `ui/queue.ts` operate on `held` instead.
+  - `stopRadio` moves `held` back into the queue.
+  - Genre sessions stay `LOOKAHEAD` tracks ahead via `topUpRadio`, which is called on `trackStart`, on skip, and from `recoverRadio` on `queueEnd`.
+  - Station sessions play a Radio Browser stream through Lavalink's HTTP source, which is why `sources.http: true` is set. `/play` rejects non-YouTube URLs so that source isn't exposed.
+  - Station track `info` is overwritten with the station name and favicon, and the now-playing embed reads the session for stations.
+- **Requester:** `track.requester` is normalized by `requesterTransformer` to `{id, username, avatarUrl}`. Autoplay tracks use id `"autoplay"`, and radio tracks use `"radio"`.
 - **Intents:** only `Guilds` and `GuildVoiceStates`, with no privileged intents. Voice channel checks read `guild.voiceStates.cache`.
 - **Healthcheck:** the bot writes `/tmp/healthy` every 15 seconds while both Discord and the Lavalink node are connected.
 
