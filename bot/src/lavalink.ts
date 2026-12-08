@@ -32,6 +32,7 @@ export const AUTOPLAY_REQUESTER: Requester = { id: "autoplay", username: "Autopl
  * Uses YouTube's own "Mix" radio playlist for the last song (list=RD<videoId>).
  */
 async function autoplay(player: Player, lastTrack: Track): Promise<void> {
+  if (getRadio(player.guildId)) return; // the radio refills its own queue
   if (!getSettings(player.guildId).autoplay) return;
   if (lastTrack.info.sourceName !== "youtube") return;
 
@@ -120,7 +121,7 @@ export function createLavalink(client: Client): LavalinkManager {
     .on("trackStart", (player, track) => {
       if (track) void sendNowPlaying(client, player, track);
       const radio = getRadio(player.guildId);
-      if (radio?.kind === "station") radio.retries = 0;
+      if (radio?.kind === "station") radio.lastStart = Date.now();
       else if (radio?.kind === "genre") void topUpRadio(player);
     })
     .on("trackError", (player, track, payload) => {

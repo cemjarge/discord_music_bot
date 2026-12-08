@@ -91,6 +91,7 @@ const search: Command = {
     .addStringOption((o) => o.setName("query").setDescription("What to search for").setRequired(true)),
   async execute(interaction, lavalink) {
     const query = interaction.options.getString("query", true);
+    if (isUrl(query)) return replyError(interaction, "/search is for search text. Paste YouTube links into /play instead.");
     const node = lavalink.nodeManager.leastUsedNodes()[0];
     if (!node) return replyError(interaction, "The audio server is still starting up. Try again in a few seconds.");
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });

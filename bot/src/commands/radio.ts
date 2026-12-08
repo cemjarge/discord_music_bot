@@ -4,7 +4,7 @@ import { startGenreRadio, startStationRadio, stopRadio } from "../radio/radio.js
 import { flag, getStation, isUuid, searchStations, stationLabel } from "../radio/stations.js";
 import { BRAND_COLOR } from "../ui/nowPlaying.js";
 import { escapeMd, truncate } from "../utils/format.js";
-import { cleanupIfIdle, controllablePlayer, ensurePlayer, replyError } from "./helpers.js";
+import { cleanupIfIdle, controllablePlayer, ensurePlayer, isUrl, replyError } from "./helpers.js";
 import type { Command } from "./types.js";
 
 const radio: Command = {
@@ -45,7 +45,7 @@ const radio: Command = {
         name: truncate(`${genreLabel(g)} · ${g.category}`, 100),
         value: g.id,
       }));
-      const custom = focused ? [{ name: truncate(`✨ Custom radio: "${focused}"`, 100), value: truncate(focused, 100) }] : [];
+      const custom = focused && !isUrl(focused) ? [{ name: truncate(`✨ Custom radio: "${focused}"`, 100), value: truncate(focused, 100) }] : [];
       // Custom entry goes first only when nothing matches, otherwise last.
       const choices = matches.length ? [...matches.slice(0, 24), ...custom] : custom;
       return interaction.respond(choices.slice(0, 25));
@@ -73,6 +73,9 @@ const radio: Command = {
       );
     }
 
+    if (sub === "genre" && isUrl(interaction.options.getString("genre", true))) {
+      return replyError(interaction, "Pick a genre or type a style or artist, not a link.");
+    }
     await interaction.deferReply();
     const player = await ensurePlayer(lavalink, interaction.guild, interaction.user.id, interaction.channelId);
     if (typeof player === "string") return replyError(interaction, player);

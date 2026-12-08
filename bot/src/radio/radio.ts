@@ -23,6 +23,8 @@ export interface StationSession extends BaseSession {
   kind: "station";
   station: Station;
   retries: number;
+  /** When the stream last started; a drop after playing a while resets the retry budget. */
+  lastStart?: number;
 }
 export type RadioSession = GenreSession | StationSession;
 
@@ -106,16 +108,26 @@ export async function topUpRadio(player: Player): Promise<void> {
   return session.refilling;
 }
 
+interface TakeOver {
+  held: Track[];
+  /** The radio session that was running before (when switching genre/station). */
+  previous?: RadioSession;
+  /** Upcoming user songs, without the song playing now, for putting back if the radio fails to start. */
+  upcoming: Track[];
+}
+
+const isRadioTrack = (t: Track) => (t.requester as { id?: string } | undefined)?.id === "radio";
+
 /** Moves the user's upcoming songs (and the song playing now) aside so the radio can take over. */
-async function takeOverQueue(player: Player): Promise<Track[]> {
-  const existing = sessions.get(player.guildId);
-  const upcoming = (await player.queue.splice(0, player.queue.tracks.length)) ?? [];
-  const removed = (Array.isArray(upcoming) ? upcoming : [upcoming]) as Track[];
-  if (existing) return existing.held; // switching stations/genres: the queue only had radio tracks
+async function takeOverQueue(player: Player): Promise<TakeOver> {
+  const previous = sessions.get(player.guildId);
+  const removedRaw = (await player.queue.splice(0, player.queue.tracks.length)) ?? [];
+  const removed = (Array.isArray(removedRaw) ? removedRaw : [removedRaw]) as Track[];
+  if (previous) return { held: previous.held, previous, upcoming: [] }; // queue only had radio tracks
+  const upcoming = removed.filter((t) => !isRadioTrack(t));
   const current = player.queue.current as Track | null;
-  const held = removed.filter((t) => (t.requester as { id?: string } | undefined)?.id !== "radio");
-  if (current && (current.requester as { id?: string } | undefined)?.id !== "radio") held.unshift(current);
-  return held;
+  const held = current && !isRadioTrack(current) ? [current, ...upcoming] : [...upcoming];
+  return { held, upcoming };
 }
 
 async function startPlayback(player: Player): Promise<void> {
@@ -126,13 +138,19 @@ async function startPlayback(player: Player): Promise<void> {
 }
 
 export async function startGenreRadio(player: Player, genre: Genre): Promise<boolean> {
-  const held = await takeOverQueue(player);
+  const { held, previous, upcoming } = await takeOverQueue(player);
   const session: GenreSession = { kind: "genre", genre, buffer: [], played: [], held };
   sessions.set(player.guildId, session);
   await topUpRadio(player);
   if (player.queue.tracks.length === 0) {
-    sessions.delete(player.guildId);
-    if (held.length) await player.queue.add(held);
+    // Nothing found: put things back the way they were.
+    if (previous) {
+      sessions.set(player.guildId, previous);
+      await topUpRadio(player);
+    } else {
+      sessions.delete(player.guildId);
+      if (upcoming.length) await player.queue.add(upcoming);
+    }
     return false;
   }
   await startPlayback(player);
@@ -154,7 +172,7 @@ async function loadStation(player: Player, station: Station): Promise<Track | nu
 export async function startStationRadio(player: Player, station: Station): Promise<boolean> {
   const track = await loadStation(player, station);
   if (!track) return false;
-  const held = await takeOverQueue(player);
+  const { held } = await takeOverQueue(player);
   sessions.set(player.guildId, { kind: "station", station, retries: 0, held });
   await player.queue.add(track);
   await startPlayback(player);
@@ -189,6 +207,8 @@ export async function recoverRadio(player: Player): Promise<boolean> {
   if (session.kind === "genre") {
     await topUpRadio(player);
   } else {
+    // Retry a dropped stream up to 3 times; a stream that played for over a minute earns a fresh budget.
+    if (session.lastStart && Date.now() - session.lastStart > 60_000) session.retries = 0;
     if (session.retries >= 3) return false;
     session.retries++;
     const track = await loadStation(player, session.station);
