@@ -18,6 +18,7 @@ import {
   searchTracks,
 } from "./helpers.js";
 import type { Command } from "./types.js";
+import { skipTrack } from "../lavalink.js";
 
 const guildOnly = [InteractionContextType.Guild];
 
@@ -175,10 +176,8 @@ const skip: Command = {
     if (to !== null) {
       if (to > player.queue.tracks.length) return replyError(interaction, `The queue only has ${player.queue.tracks.length} track(s).`);
       await player.skip(to);
-    } else if (player.queue.tracks.length > 0) {
-      await player.skip();
     } else {
-      await player.stopPlaying(false, true); // nothing queued: end the track (autoplay may continue)
+      await skipTrack(player);
     }
     await interaction.reply({ content: `⏭️ Skipped ${trackLine(skipped)}`, allowedMentions: { parse: [] } });
   },

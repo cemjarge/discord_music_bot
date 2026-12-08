@@ -9,7 +9,7 @@ import {
   type Message,
 } from "discord.js";
 import type { LavalinkManager, Player, Track } from "lavalink-client";
-import type { Requester } from "../lavalink.js";
+import { skipTrack, type Requester } from "../lavalink.js";
 import { getSettings } from "../settings.js";
 import { formatDuration, progressBar, truncate } from "../utils/format.js";
 import { checkSameChannel } from "../utils/voice.js";
@@ -126,8 +126,7 @@ export async function handleNowPlayingButton(interaction: ButtonInteraction, lav
       break;
     case "np:skip":
       await interaction.deferUpdate();
-      if (player.queue.tracks.length > 0) await player.skip();
-      else await player.stopPlaying(false, true); // lets autoplay kick in if enabled
+      await skipTrack(player);
       return;
     case "np:stop":
       await interaction.update({ components: [] });

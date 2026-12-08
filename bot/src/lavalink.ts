@@ -48,6 +48,20 @@ async function autoplay(player: Player, lastTrack: Track): Promise<void> {
   if (pick) await player.queue.add(pick);
 }
 
+/**
+ * Skips the current track. If the queue is empty and autoplay is on, a related song is queued first,
+ * so skipping an autoplayed song you don't like moves on to the next one instead of ending playback.
+ * (lavalink-client's own autoplay-on-stop is rate-limited by minAutoPlayMs and would end the queue on quick skips.)
+ */
+export async function skipTrack(player: Player): Promise<void> {
+  const current = player.queue.current;
+  if (player.queue.tracks.length === 0 && current) {
+    await autoplay(player, current as Track).catch((err) => console.warn("[autoplay] failed:", err));
+  }
+  if (player.queue.tracks.length > 0) await player.skip();
+  else await player.stopPlaying(false, false);
+}
+
 /** Per-guild timers that make the bot leave an empty voice channel. */
 const aloneTimers = new Map<string, NodeJS.Timeout>();
 
