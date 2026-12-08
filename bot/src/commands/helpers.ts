@@ -117,15 +117,20 @@ export async function enqueue(
     // Radio is on: keep the songs aside until /radio off.
     radio.held.push(...tracks);
     const first = tracks[0]!;
+    const what =
+      playlistName !== undefined
+        ? `**${escapeMd(truncate(playlistName || "Playlist", 200))}** (${tracks.length} tracks)`
+        : trackLine(first);
+    const mode = radio.kind === "genre" ? "Genre radio" : "A radio station";
     const embed = new EmbedBuilder()
-      .setColor(BRAND_COLOR)
-      .setAuthor({ name: "📻 Radio is on: saved for later" })
+      .setColor(0xfee75c) // warning yellow
+      .setAuthor({ name: "⚠️ Radio is on: added to the queue, but not playing yet" })
       .setDescription(
-        playlistName !== undefined
-          ? `**${escapeMd(truncate(playlistName || "Playlist", 200))}** (${tracks.length} tracks)`
-          : trackLine(first),
+        `${what}\n\n` +
+          `${mode} is playing right now, so your song is **waiting in the queue**.\n` +
+          "👉 Turn the radio off with **/radio off** to play your queue.",
       )
-      .setFooter({ text: `${radio.held.length} song(s) waiting · they play after /radio off` });
+      .setFooter({ text: `${radio.held.length} song(s) waiting in the queue` });
     if (first.info.artworkUrl) embed.setThumbnail(first.info.artworkUrl);
     return embed;
   }
